@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>コインキャッチャー！ - Coin Catcher</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome (for icons) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Yusei+Magic&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Yusei Magic', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        .pixel-font {
+            font-family: 'Press Start 2P', cursive;
+        }
+        canvas {
+            image-rendering: pixelated;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+        }
+        /* アニメーション用効果 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+        .floating {
+            animation: float 2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col items-center justify-between p-2 md:p-4 overflow-x-hidden">
+
+    <!-- ヘッダーエリア -->
+    <header class="w-full max-w-lg text-center my-1">
+        <h1 class="text-2xl md:text-3xl font-bold text-yellow-400 drop-shadow-[0_4px_0_rgba(0,0,0,1)] tracking-wider flex items-center justify-center gap-2">
+            <i class="fa-solid fa-coins text-yellow-300 floating"></i>
+            コインキャッチャー！
+        </h1>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="w-full max-w-lg flex-1 flex flex-col items-center justify-center relative my-2">
+        <!-- スタート画面・キャラクター選択画面 -->
+        <div id="start-screen" class="w-full bg-slate-800 rounded-2xl p-6 border-4 border-slate-700 flex flex-col items-center z-10">
+            <p class="text-center text-sm md:text-base text-slate-300 mb-6">
+                制限時間内にたくさんのコインを集めよう！<br>
+                爆弾に当たると減点＆スタンするから気をつけて！
+            </p>
+
+            <h2 class="text-lg font-bold text-yellow-300 mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-user-ninja"></i> キャラクターを選択
+            </h2>
+
+            <!-- キャラクターリスト -->
+            <div class="grid grid-cols-3 gap-3 w-full mb-6">
+                <!-- 勇者 -->
+                <button onclick="selectCharacter('hero')" id="char-hero" class="char-btn p-3 rounded-xl border-4 border-yellow-400 bg-slate-700 hover:bg-slate-600 transition flex flex-col items-center gap-1">
+                    <span class="text-3xl">🧑‍🌾</span>
+                    <span class="font-bold text-xs">ユウシャ</span>
+                    <span class="text-[10px] text-yellow-300">バランス型</span>
+                </button>
+                <!-- 忍者 -->
+                <button onclick="selectCharacter('ninja')" id="char-ninja" class="char-btn p-3 rounded-xl border-4 border-transparent bg-slate-700 hover:bg-slate-600 transition flex flex-col items-center gap-1">
+                    <span class="text-3xl">🥷</span>
+                    <span class="font-bold text-xs">ニンジャ</span>
+                    <span class="text-[10px] text-cyan-300">ハイスピード</span>
+                </button>
+                <!-- 魔法使い -->
+                <button onclick="selectCharacter('mage')" id="char-mage" class="char-btn p-3 rounded-xl border-4 border-transparent bg-slate-700 hover:bg-slate-600 transition flex flex-col items-center gap-1">
+                    <span class="text-3xl">🧙‍♀️</span>
+                    <span class="font-bold text-xs">マホウツカイ</span>
+                    <span class="text-[10px] text-purple-300">マグネット</span>
+                </button>
+            </div>
+
+            <!-- ハイスコア表示 -->
+            <div class="bg-slate-900 border-2 border-slate-700 rounded-xl px-4 py-2 mb-6 text-center w-full">
+                <p class="text-xs text-slate-400">これまでのハイスコア</p>
+                <p class="text-xl font-bold text-yellow-400 pixel-font" id="high-score-display">0000</p>
+            </div>
+
+            <button onclick="startGame()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-lg py-4 px-6 rounded-xl border-b-8 border-emerald-700 active:border-b-2 active:translate-y-1 transition duration-100 flex items-center justify-center gap-2 shadow-lg">
+                <i class="fa-solid fa-play"></i> ゲームスタート！
+            </button>
+        </div>
+
+        <!-- ゲームプレイ画面（キャンバス） -->
+        <div id="game-container" class="hidden relative w-full flex flex-col items-center">
+            <!-- ゲームステータス表示 -->
+            <div class="w-full flex justify-between items-center bg-slate-800 px-4 py-2 rounded-t-xl border-t-4 border-x-4 border-slate-700 text-sm">
+                <!-- スコア -->
+                <div class="flex items-center gap-1">
+                    <span class="text-yellow-400"><i class="fa-solid fa-circle-dollar-to-slot"></i> スコア:</span>
+                    <span id="score-val" class="font-bold pixel-font text-yellow-300">0</span>
+                </div>
+                <!-- 残り時間 -->
+                <div class="flex items-center gap-1">
+                    <span class="text-red-400"><i class="fa-solid fa-clock"></i> 時間:</span>
+                    <span id="timer-val" class="font-bold pixel-font text-red-400">30s</span>
+                </div>
+            </div>
+
+            <!-- メインキャンバス -->
+            <div class="relative w-full aspect-[4/3] bg-black overflow-hidden border-4 border-slate-700 rounded-b-xl shadow-2xl">
+                <canvas id="gameCanvas" class="w-full h-full block"></canvas>
+
+                <!-- スタン・無敵エフェクト表示用オーバレイ -->
+                <div id="effect-overlay" class="absolute inset-0 pointer-events-none transition-all duration-200"></div>
+            </div>
+        </div>
+
+        <!-- ゲームオーバー画面 -->
+        <div id="game-over-screen" class="hidden absolute inset-0 bg-slate-900/95 rounded-2xl p-6 border-4 border-red-500 flex flex-col items-center justify-center z-20">
+            <h2 class="text-3xl font-black text-red-500 mb-2 tracking-widest pixel-font">GAME OVER</h2>
+            <p class="text-slate-400 text-sm mb-6">タイムアップ！</p>
+
+            <!-- 結果発表 -->
+            <div class="bg-slate-800 border-2 border-slate-700 rounded-xl p-4 w-full max-w-sm mb-6 text-center space-y-3">
+                <div>
+                    <p class="text-xs text-slate-400">今回のスコア</p>
+                    <p class="text-4xl font-extrabold text-yellow-400 pixel-font" id="final-score">0</p>
+                </div>
+                <div id="new-record-badge" class="hidden inline-block bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-900 text-xs font-black px-3 py-1 rounded-full animate-bounce">
+                    🎉 NEW RECORD! 🎉
+                </div>
+                <div class="border-t border-slate-700 pt-2 flex justify-around text-xs">
+                    <div>
+                        <span class="text-slate-400 block">拾ったコイン</span>
+                        <span id="stat-coins" class="font-bold text-white text-sm">0</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 block">爆弾被弾数</span>
+                        <span id="stat-bombs" class="font-bold text-red-400 text-sm">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-3 w-full max-w-sm">
+                <button onclick="restartGame()" class="w-full bg-yellow-500 hover:bg-yellow-400 text-slate-900 font-extrabold text-md py-3 rounded-xl border-b-6 border-yellow-700 active:border-b-2 active:translate-y-0.5 transition flex items-center justify-center gap-2 shadow-lg">
+                    <i class="fa-solid fa-rotate-left"></i> もう一度遊ぶ
+                </button>
+                <button onclick="showStartScreen()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm py-2 rounded-xl transition">
+                    キャラクターを選び直す
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 操作コントローラー (モバイル表示用) -->
+    <footer class="w-full max-w-lg mt-2 mb-4" id="mobile-controls">
+        <!-- 十字キー型バーチャルパッド -->
+        <div class="flex justify-center items-center py-2">
+            <div class="grid grid-cols-3 gap-2 w-48 h-48">
+                <div></div>
+                <!-- 上 -->
+                <button id="btn-up" class="control-btn bg-slate-700 hover:bg-slate-600 active:bg-slate-500 text-white rounded-xl flex items-center justify-center text-2xl border-b-4 border-slate-900 active:border-b-0 active:translate-y-1">
+                    <i class="fa-solid fa-caret-up"></i>
+                </button>
+                <div></div>
+                <!-- 左 -->
+                <button id="btn-left" class="control-btn bg-slate-700 hover:bg-slate-600 active:bg-slate-500 text-white rounded-xl flex items-center justify-center text-2xl border-b-4 border-slate-900 active:border-b-0 active:translate-y-1">
+                    <i class="fa-solid fa-caret-left"></i>
+                </button>
+                <div class="bg-slate-800 rounded-full border-4 border-slate-600 flex items-center justify-center">
+                    <div class="w-4 h-4 bg-yellow-400 rounded-full animate-ping"></div>
+                </div>
+                <!-- 右 -->
+                <button id="btn-right" class="control-btn bg-slate-700 hover:bg-slate-600 active:bg-slate-500 text-white rounded-xl flex items-center justify-center text-2xl border-b-4 border-slate-900 active:border-b-0 active:translate-y-1">
+                    <i class="fa-solid fa-caret-right"></i>
+                </button>
+                <div></div>
+                <!-- 下 -->
+                <button id="btn-down" class="control-btn bg-slate-700 hover:bg-slate-600 active:bg-slate-500 text-white rounded-xl flex items-center justify-center text-2xl border-b-4 border-slate-900 active:border-b-0 active:translate-y-1">
+                    <i class="fa-solid fa-caret-down"></i>
+                </button>
+                <div></div>
+            </div>
+        </div>
+        <p class="text-center text-[10px] text-slate-500">※ PCの場合はキーボードの 【 矢印キー 】 や 【 WASD 】 でも操作できます。</p>
+    </footer>
+
+    <!-- 音響効果 (Web Audio API を使用してシンセサイズ) -->
+    <script>
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            playCoin() {
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                // ピキーンという高いコイン音
+                osc.frequency.setValueAtTime(587.33, this.ctx.currentTime); // D5
+                osc.frequency.setValueAtTime(880, this.ctx.currentTime + 0.08); // A5
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.3);
+            }
+            playSpecialCoin() {
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                // キラキラ音
+                osc.frequency.setValueAtTime(659.25, this.ctx.currentTime); // E5
+                osc.frequency.setValueAtTime(987.77, this.ctx.currentTime + 0.05); // B5
+                osc.frequency.setValueAtTime(1318.51, this.ctx.currentTime + 0.1); // E6
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.4);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.4);
+            }
+            playExplosion() {
+                this.init();
+                if (!this.ctx) return;
+                // 低音ノイズ風の爆発音
+                const bufferSize = this.ctx.sampleRate * 0.4;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(800, this.ctx.currentTime);
+                filter.frequency.exponentialRampToValueAtTime(50, this.ctx.currentTime + 0.3);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.4);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start();
+            }
+            playSpeedUp() {
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(1000, this.ctx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.4);
+            }
+            playTimeUp() {
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(440, this.ctx.currentTime);
+                osc.frequency.setValueAtTime(330, this.ctx.currentTime + 0.15);
+                osc.frequency.setValueAtTime(220, this.ctx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.6);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.6);
+            }
+        }
+        const sfx = new SoundFX();
+    </script>
+
+    <!-- メインゲームロジック -->
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreVal = document.getElementById('score-val');
+        const timerVal = document.getElementById('timer-val');
+        const effectOverlay = document.getElementById('effect-overlay');
+
+        // 定数と設定
+        const BASE_WIDTH = 800;
+        const BASE_HEIGHT = 600;
+        canvas.width = BASE_WIDTH;
+        canvas.height = BASE_HEIGHT;
+
+        // ゲームステート
+        let state = {
+            isPlaying: false,
+            score: 0,
+            timeLeft: 30, // 30秒
+            selectedChar: 'hero',
+            keys: {},
+            touchControls: { up: false, down: false, left: false, right: false },
+            player: null,
+            items: [],
+            particles: [],
+            enemies: [],
+            gameInterval: null,
+            timerInterval: null,
+            lastTime: 0,
+            stats: { coins: 0, bombs: 0 }
+        };
+
+        // キャラクター固有スペック
+        const CHAR_SPECS = {
+            hero: {
+                emoji: '🧑‍🌾',
+                speed: 6.5,
+                magnet: 60,
+                color: '#eab308',
+                label: 'ユウシャ'
+            },
+            ninja: {
+                emoji: '🥷',
+                speed: 9.0,
+                magnet: 40,
+                color: '#06b6d4',
+                label: 'ニンジャ'
+            },
+            mage: {
+                emoji: '🧙‍♀️',
+                speed: 5.5,
+                magnet: 140, // 広い吸引範囲
+                color: '#a855f7',
+                label: 'マホウツカイ'
+            }
+        };
+
+        // ハイスコア管理
+        function getHighScore() {
+            return parseInt(localStorage.getItem('coin_catcher_highscore') || '0', 10);
+        }
+        function saveHighScore(score) {
+            const currentHigh = getHighScore();
+            if (score > currentHigh) {
+                localStorage.setItem('coin_catcher_highscore', score);
+                return true;
+            }
+            return false;
+        }
+
+        // スタート時にハイスコア表示を更新
+        function updateHighScoreDisplay() {
+            document.getElementById('high-score-display').innerText = String(getHighScore()).padStart(4, '0');
+        }
+        updateHighScoreDisplay();
+
+        // キャラクター選択
+        function selectCharacter(charId) {
+            state.selectedChar = charId;
+            document.querySelectorAll('.char-btn').forEach(btn => {
+                btn.classList.remove('border-yellow-400');
+                btn.classList.add('border-transparent');
+            });
+            const selectedBtn = document.getElementById(`char-${charId}`);
+            selectedBtn.classList.remove('border-transparent');
+            selectedBtn.classList.add('border-yellow-400');
+            sfx.playCoin();
+        }
+
+        // プレイヤーオブジェクト
+        class Player {
+            constructor(charType) {
+                const spec = CHAR_SPECS[charType];
+                this.width = 48;
+                this.height = 48;
+                this.x = BASE_WIDTH / 2 - this.width / 2;
+                this.y = BASE_HEIGHT / 2 - this.height / 2;
+                this.baseSpeed = spec.speed;
+                this.speed = spec.speed;
+                this.magnetRadius = spec.magnet;
+                this.emoji = spec.emoji;
+                this.color = spec.color;
+                this.stunned = false;
+                this.stunTimer = 0;
+                this.speedUpTimer = 0;
+                this.angle = 0;
+            }
+
+            update() {
+                // スピードアップタイマー
+                if (this.speedUpTimer > 0) {
+                    this.speedUpTimer--;
+                    this.speed = this.baseSpeed * 1.5;
+                } else {
+                    this.speed = this.baseSpeed;
+                }
+
+                // スタン処理
+                if (this.stunned) {
+                    this.stunTimer--;
+                    if (this.stunTimer <= 0) {
+                        this.stunned = false;
+                        effectOverlay.className = "absolute inset-0 pointer-events-none transition-all duration-200";
+                    }
+                    return; // スタン中は移動不可
+                }
+
+                // 移動計算
+                let dx = 0;
+                let dy = 0;
+
+                if (state.keys['ArrowUp'] || state.keys['KeyW'] || state.touchControls.up) dy -= 1;
+                if (state.keys['ArrowDown'] || state.keys['KeyS'] || state.touchControls.down) dy += 1;
+                if (state.keys['ArrowLeft'] || state.keys['KeyA'] || state.touchControls.left) dx -= 1;
+                if (state.keys['ArrowRight'] || state.keys['KeyD'] || state.touchControls.right) dx += 1;
+
+                // 斜め移動の減速補正
+                if (dx !== 0 && dy !== 0) {
+                    dx *= 0.7071;
+                    dy *= 0.7071;
+                }
+
+                this.x += dx * this.speed;
+                this.y += dy * this.speed;
+
+                // 画面外はみ出し防止
+                this.x = Math.max(10, Math.min(BASE_WIDTH - this.width - 10, this.x));
+                this.y = Math.max(10, Math.min(BASE_HEIGHT - this.height - 10, this.y));
+
+                // 緩やかに浮遊するアニメーション
+                this.angle += 0.15;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x + this.width / 2, this.y + this.height / 2);
+
+                // スタン中やスピードアップ中でグラフィック変更
+                if (this.stunned) {
+                    // ガタガタ震える
+                    ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+                } else {
+                    // 微妙に上下にゆれる
+                    ctx.translate(0, Math.sin(this.angle) * 3);
+                }
+
+                // 吸引範囲（マグネット）のうっすらした表示 (魔法使いなどの特徴)
+                if (this.magnetRadius > 60) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.magnetRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(168, 85, 247, 0.05)';
+                    ctx.strokeStyle = 'rgba(168, 85, 247, 0.2)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                    ctx.fill();
+                }
+
+                // 影の描画
+                ctx.beginPath();
+                ctx.ellipse(0, 22, 18, 5, 0, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fill();
+
+                // キャラクター(Emoji)描画
+                ctx.font = "40px 'Arial'";
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                // 特殊状態のオーバーレイエフェクト
+                if (this.speedUpTimer > 0) {
+                    // 残像風エフェクト
+                    ctx.fillStyle = 'rgba(234, 179, 8, 0.4)';
+                    ctx.fillText(this.emoji, -5, -2);
+                }
+                
+                ctx.fillText(this.emoji, 0, -5);
+
+                // スタン時の気絶星
+                if (this.stunned) {
+                    ctx.font = "16px 'Arial'";
+                    const starsAngle = (Date.now() / 150) % (Math.PI * 2);
+                    ctx.fillText('💫', Math.cos(starsAngle) * 18, -25 + Math.sin(starsAngle) * 5);
+                }
+
+                ctx.restore();
+            }
+
+            applyStun() {
+                this.stunned = true;
+                this.stunTimer = 60; // 1秒間 (60fps)
+                this.speedUpTimer = 0; // スピードアップ解除
+                effectOverlay.className = "absolute inset-0 pointer-events-none bg-red-600/30 transition-all duration-100";
+                setTimeout(() => {
+                    if (state.isPlaying) {
+                        effectOverlay.className = "absolute inset-0 pointer-events-none bg-transparent transition-all duration-200";
+                    }
+                }, 200);
+            }
+
+            applySpeedUp() {
+                this.speedUpTimer = 180; // 3秒間 (180fps)
+            }
+        }
+
+        // アイテム（コイン、爆弾、ブーストなど）
+        class GameItem {
+            constructor(type, x = null, y = null) {
+                this.type = type; // 'coin', 'diamond', 'speed', 'bomb'
+                this.x = x !== null ? x : Math.random() * (BASE_WIDTH - 80) + 40;
+                this.y = y !== null ? y : Math.random() * (BASE_HEIGHT - 80) + 40;
+                this.radius = 16;
+                this.pulseAngle = Math.random() * Math.PI;
+                this.collected = false;
+
+                // 各アイテム設定
+                if (this.type === 'coin') {
+                    this.color = '#eab308'; // ゴールド
+                    this.emoji = '🪙';
+                    this.scoreValue = 10;
+                } else if (this.type === 'diamond') {
+                    this.color = '#06b6d4'; // ダイヤモンド
+                    this.emoji = '💎';
+                    this.scoreValue = 50;
+                } else if (this.type === 'speed') {
+                    this.color = '#eab308'; // スピード雷
+                    this.emoji = '⚡';
+                    this.scoreValue = 5;
+                } else if (this.type === 'bomb') {
+                    this.color = '#ef4444'; // 爆弾
+                    this.emoji = '💣';
+                    this.scoreValue = -25;
+                }
+            }
+
+            update(player) {
+                this.pulseAngle += 0.08;
+
+                // 爆弾以外はプレイヤーのマグネット（吸引）範囲内に引き寄せられる
+                if (this.type !== 'bomb' && player && !player.stunned) {
+                    const dist = Math.hypot((this.x - (player.x + player.width/2)), (this.y - (player.y + player.height/2)));
+                    if (dist < player.magnetRadius) {
+                        // 吸い寄せ物理
+                        const speed = (player.magnetRadius - dist) * 0.12 + 2;
+                        const angle = Math.atan2((player.y + player.height/2) - this.y, (player.x + player.width/2) - this.x);
+                        this.x += Math.cos(angle) * speed;
+                        this.y += Math.sin(angle) * speed;
+                    }
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                // アイテムのホバーふわふわ
+                const hoverOffset = Math.sin(this.pulseAngle) * 4;
+                ctx.translate(0, hoverOffset);
+
+                // 光輪（コインのキラキラ感）
+                if (this.type !== 'bomb') {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius + Math.sin(this.pulseAngle)*3, 0, Math.PI * 2);
+                    ctx.fillStyle = this.color + '22';
+                    ctx.fill();
+                }
+
+                // 絵文字の描画
+                ctx.font = "24px 'Arial'";
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.emoji, 0, 0);
+
+                ctx.restore();
+            }
+        }
+
+        // パーティクル（集めた時の弾けるエフェクト）
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 4 + 2;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.04 + 0.02;
+                this.radius = Math.random() * 4 + 2;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.1; // 重力
+                this.life -= this.decay;
+            }
+
+            draw() {
+                if (this.life <= 0) return;
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // モンスター（プレイヤーを追いかける、邪魔なコウモリ）
+        class BatEnemy {
+            constructor() {
+                // 画面外のランダムな位置に生成
+                const side = Math.floor(Math.random() * 4);
+                if (side === 0) { // 上
+                    this.x = Math.random() * BASE_WIDTH;
+                    this.y = -40;
+                } else if (side === 1) { // 右
+                    this.x = BASE_WIDTH + 40;
+                    this.y = Math.random() * BASE_HEIGHT;
+                } else if (side === 2) { // 下
+                    this.x = Math.random() * BASE_WIDTH;
+                    this.y = BASE_HEIGHT + 40;
+                } else { // 左
+                    this.x = -40;
+                    this.y = Math.random() * BASE_HEIGHT;
+                }
+                this.radius = 18;
+                this.speed = Math.random() * 1.5 + 1.2;
+                this.wingPhase = Math.random() * Math.PI;
+            }
+
+            update(player) {
+                this.wingPhase += 0.2;
+                if (!player) return;
+
+                // プレイヤーをゆるやかに追跡
+                const angle = Math.atan2((player.y + player.height/2) - this.y, (player.x + player.width/2) - this.x);
+                this.x += Math.cos(angle) * this.speed;
+                this.y += Math.sin(angle) * this.speed;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                // コウモリ描画
+                ctx.font = "28px 'Arial'";
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                // 羽ばたきによってEmojiを変える（アニメーション）
+                const emoji = Math.sin(this.wingPhase) > 0 ? '🦇' : '🧛';
+                ctx.fillText(emoji, 0, 0);
+
+                ctx.restore();
+            }
+        }
+
+        // スコア表示・タイマー更新用
+        function updateUI() {
+            scoreVal.innerText = state.score;
+            timerVal.innerText = state.timeLeft + 's';
+        }
+
+        // パーティクル発生
+        function spawnParticles(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                state.particles.push(new Particle(x, y, color));
+            }
+        }
+
+        // ゲーム初期化 & スタート
+        function startGame() {
+            sfx.init();
+            
+            // UIを切り替え
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.add('hidden');
+            document.getElementById('game-container').classList.remove('hidden');
+
+            // 状態リセット
+            state.score = 0;
+            state.timeLeft = 30; // 30秒プレイ
+            state.items = [];
+            state.particles = [];
+            state.enemies = [];
+            state.keys = {};
+            state.stats = { coins: 0, bombs: 0 };
+            state.isPlaying = true;
+
+            // プレイヤー作成
+            state.player = new Player(state.selectedChar);
+
+            // 初期コインを多めにばらまく
+            for (let i = 0; i < 8; i++) {
+                state.items.push(new GameItem('coin'));
+            }
+            // 爆弾も初期に設置
+            for (let i = 0; i < 2; i++) {
+                state.items.push(new GameItem('bomb'));
+            }
+
+            updateUI();
+
+            // メインゲームループ開始
+            state.lastTime = performance.now();
+            if (state.gameInterval) cancelAnimationFrame(state.gameInterval);
+            state.gameInterval = requestAnimationFrame(gameLoop);
+
+            // 1秒毎のタイマー
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            state.timerInterval = setInterval(() => {
+                state.timeLeft--;
+                updateUI();
+
+                // 難易度調整: 時間経過で敵やアイテムを増やす
+                if (state.timeLeft % 5 === 0 && state.timeLeft > 0) {
+                    // 5秒毎にコウモリ出現
+                    state.enemies.push(new BatEnemy());
+                }
+
+                if (state.timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        // ゲームオーバー処理
+        function endGame() {
+            state.isPlaying = false;
+            clearInterval(state.timerInterval);
+            cancelAnimationFrame(state.gameInterval);
+            sfx.playTimeUp();
+
+            // ハイスコア更新チェック
+            const isNewHigh = saveHighScore(state.score);
+            updateHighScoreDisplay();
+
+            // 統計データの反映
+            document.getElementById('final-score').innerText = state.score;
+            document.getElementById('stat-coins').innerText = state.stats.coins;
+            document.getElementById('stat-bombs').innerText = state.stats.bombs;
+
+            if (isNewHigh) {
+                document.getElementById('new-record-badge').classList.remove('hidden');
+            } else {
+                document.getElementById('new-record-badge').classList.add('hidden');
+            }
+
+            // 画面表示切り替え
+            document.getElementById('game-over-screen').classList.remove('hidden');
+        }
+
+        function restartGame() {
+            startGame();
+        }
+
+        function showStartScreen() {
+            document.getElementById('game-over-screen').classList.add('hidden');
+            document.getElementById('game-container').classList.add('hidden');
+            document.getElementById('start-screen').classList.remove('hidden');
+            updateHighScoreDisplay();
+        }
+
+        // 定期的にアイテムを補充するロジック
+        function spawnItemsLogic() {
+            // コインの数を常に一定以上に保つ
+            const coinCount = state.items.filter(item => item.type === 'coin').length;
+            if (coinCount < 6) {
+                state.items.push(new GameItem('coin'));
+            }
+
+            // 低確率で特別なアイテムをスポーン
+            if (Math.random() < 0.008) {
+                // ダイヤモンド
+                state.items.push(new GameItem('diamond'));
+            }
+            if (Math.random() < 0.005) {
+                // スピードUP
+                state.items.push(new GameItem('speed'));
+            }
+            // 爆弾が少なくなったら補充
+            const bombCount = state.items.filter(item => item.type === 'bomb').length;
+            if (bombCount < 3 && Math.random() < 0.004) {
+                state.items.push(new GameItem('bomb'));
+            }
+        }
+
+        // メインゲームループ
+        function gameLoop(timestamp) {
+            if (!state.isPlaying) return;
+
+            // 背景消去
+            ctx.fillStyle = '#0f172a'; // ダークスレート
+            ctx.fillRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
+
+            // グリッド線（ピクセルデザイン風の背景）
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2;
+            const gridSize = 50;
+            for (let x = 0; x < BASE_WIDTH; x += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, BASE_HEIGHT);
+                ctx.stroke();
+            }
+            for (let y = 0; y < BASE_HEIGHT; y += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(BASE_WIDTH, y);
+                ctx.stroke();
+            }
+
+            // プレイヤー更新と描画
+            state.player.update();
+            state.player.draw();
+
+            // アイテム補充
+            spawnItemsLogic();
+
+            // アイテム更新・衝突判定・描画
+            for (let i = state.items.length - 1; i >= 0; i--) {
+                const item = state.items[i];
+                item.update(state.player);
+                item.draw();
+
+                // 衝突判定 (矩形と円)
+                const px = state.player.x + state.player.width / 2;
+                const py = state.player.y + state.player.height / 2;
+                const distance = Math.hypot(item.x - px, item.y - py);
+
+                if (distance < item.radius + 18) {
+                    // 衝突！
+                    if (item.type === 'bomb') {
+                        // 爆弾に当たった
+                        if (!state.player.stunned) {
+                            state.score = Math.max(0, state.score + item.scoreValue);
+                            state.stats.bombs++;
+                            state.player.applyStun();
+                            sfx.playExplosion();
+                            spawnParticles(item.x, item.y, '#f87171', 15);
+                            // 爆弾は一度当てたら消す
+                            state.items.splice(i, 1);
+                        }
+                    } else {
+                        // コインやスピード回収
+                        state.score += item.scoreValue;
+                        state.stats.coins++;
+                        spawnParticles(item.x, item.y, item.color, 12);
+
+                        if (item.type === 'coin') {
+                            sfx.playCoin();
+                        } else if (item.type === 'diamond') {
+                            sfx.playSpecialCoin();
+                        } else if (item.type === 'speed') {
+                            sfx.playSpeedUp();
+                            state.player.applySpeedUp();
+                        }
+
+                        // 回収したアイテムを消去
+                        state.items.splice(i, 1);
+                    }
+                    updateUI();
+                }
+            }
+
+            // 敵（コウモリ）更新・衝突判定・描画
+            for (let i = state.enemies.length - 1; i >= 0; i--) {
+                const enemy = state.enemies[i];
+                enemy.update(state.player);
+                enemy.draw();
+
+                // コウモリと衝突判定
+                const px = state.player.x + state.player.width / 2;
+                const py = state.player.y + state.player.height / 2;
+                const distance = Math.hypot(enemy.x - px, enemy.y - py);
+
+                if (distance < enemy.radius + 18) {
+                    if (!state.player.stunned) {
+                        // コウモリに当たると減点＋スタン
+                        state.score = Math.max(0, state.score - 15);
+                        state.stats.bombs++; // 被弾カウントに追加
+                        state.player.applyStun();
+                        sfx.playExplosion();
+                        spawnParticles(enemy.x, enemy.y, '#a78bfa', 15);
+                        // コウモリを退治/消去
+                        state.enemies.splice(i, 1);
+                        updateUI();
+                    }
+                }
+            }
+
+            // パーティクルの更新と描画
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.update();
+                p.draw();
+                if (p.life <= 0) {
+                    state.particles.splice(i, 1);
+                }
+            }
+
+            // 次のフレームへ
+            state.gameInterval = requestAnimationFrame(gameLoop);
+        }
+
+        // ================= キーボード操作設定 =================
+        window.addEventListener('keydown', (e) => {
+            state.keys[e.code] = true;
+            // 矢印キーで画面がスクロールするのを防止
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            state.keys[e.code] = false;
+        });
+
+        // ================= バーチャルパッド操作設定 (スマホ用) =================
+        const setupTouchBtn = (id, direction) => {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+
+            const handleStart = (e) => {
+                e.preventDefault();
+                sfx.init(); // タッチ操作開始時にAudioContextを初期化
+                state.touchControls[direction] = true;
+            };
+
+            const handleEnd = (e) => {
+                e.preventDefault();
+                state.touchControls[direction] = false;
+            };
+
+            btn.addEventListener('touchstart', handleStart, { passive: false });
+            btn.addEventListener('touchend', handleEnd, { passive: false });
+            btn.addEventListener('touchcancel', handleEnd, { passive: false });
+
+            // PCでのクリックテスト用
+            btn.addEventListener('mousedown', () => { state.touchControls[direction] = true; });
+            btn.addEventListener('mouseup', () => { state.touchControls[direction] = false; });
+            btn.addEventListener('mouseleave', () => { state.touchControls[direction] = false; });
+        };
+
+        setupTouchBtn('btn-up', 'up');
+        setupTouchBtn('btn-down', 'down');
+        setupTouchBtn('btn-left', 'left');
+        setupTouchBtn('btn-right', 'right');
+
+    </script>
+</body>
+</html>
